@@ -299,7 +299,24 @@ df_sentinel()
 	fi
 	wait "$_pid"; _rc=$?
 	rm -f "$_pidf"
-	if [ "$_rc" -ne 0 ]; then rm -f "$_probe"; return 124; fi
+	# A df that failed is unavailable, whatever it printed. The exception is a
+	# tag ending in "-named": that caller named local mount points, where a df
+	# that could not read one of them still answered for the others. Not one
+	# ended by a signal, nor one whose output does not end with its line: a df
+	# that could not write, on a full $XYMONTMP, exits non-zero as well, and
+	# what it left is cut short. By the tag, not a variable: nothing in the
+	# client's environment can turn it on for the remote set, where a row left
+	# out reads as a healthy filesystem.
+	if [ "$_rc" -ne 0 ]; then
+		case "$_tag" in
+			*-named)
+				if [ "$_rc" -ge 128 ] || [ ! -s "$_probe" ] || [ -n "$(tail -c 1 "$_probe")" ]; then
+					rm -f "$_probe"; return 124
+				fi
+				;;
+			*) rm -f "$_probe"; return 124 ;;
+		esac
+	fi
 	sed -e '1d' "$_probe"; rm -f "$_probe"
 	return 0
 }
@@ -454,15 +471,14 @@ if emit_df disk Disk -H; then
 	printf '%s\n' "$_out" | df_unwrap
 fi
 echo "[inode]"
-# Same failure guard. Drop filesystems with no inode limit (df prints "-" in the
-# %iused column, field 8): they cannot run out of inodes, so the row is noise.
-# tmpfs is excluded by type instead: its itotal is the 2^31-1 sentinel (not "-"),
-# identical on a 4GB and a 128GB box, so the row-level guard cannot catch it.
+# Send df -i as it prints. The server reads the iused, ifree, %iused and Mounted
+# columns by name and reshapes to its canonical inode layout, so the client no
+# longer reorders them here. Still drop filesystems with no inode limit (df prints
+# "-" in the %iused column, field 8): they cannot run out of inodes, so the row is
+# noise. tmpfs is excluded by type above instead: its itotal is the 2^31-1 sentinel
+# (not "-"), identical on a 4GB and a 128GB box, so the row-level guard cannot catch it.
 if emit_df inode Inode -i zfs tmpfs; then
-	printf '%s\n' "$_out" | df_unwrap | awk '
-NR<2{printf "%-20s %10s %10s %10s %10s %s\n", $1, "itotal", $6, $7, $8, $9}
-(NR>=2 && $8 != "-" && $6 == "-"){printf "%-20s %10s %10s %10s %10s %s\n", $1, "-", "-", "-", $8, $9}
-(NR>=2 && $8 != "-" && $6 != "-"){printf "%-20s %10d %10d %10d %10s %s\n", $1, $6+$7, $6, $7, $8, $9}'
+	printf '%s\n' "$_out" | df_unwrap | awk 'NR<2 || $8 != "-"'
 fi
 echo "[mount]"
 mount

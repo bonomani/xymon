@@ -292,7 +292,24 @@ df_sentinel()
 	fi
 	wait "$_pid"; _rc=$?
 	rm -f "$_pidf"
-	if [ "$_rc" -ne 0 ]; then rm -f "$_probe"; return 124; fi
+	# A df that failed is unavailable, whatever it printed. The exception is a
+	# tag ending in "-named": that caller named local mount points, where a df
+	# that could not read one of them still answered for the others. Not one
+	# ended by a signal, nor one whose output does not end with its line: a df
+	# that could not write, on a full $XYMONTMP, exits non-zero as well, and
+	# what it left is cut short. By the tag, not a variable: nothing in the
+	# client's environment can turn it on for the remote set, where a row left
+	# out reads as a healthy filesystem.
+	if [ "$_rc" -ne 0 ]; then
+		case "$_tag" in
+			*-named)
+				if [ "$_rc" -ge 128 ] || [ ! -s "$_probe" ] || [ -n "$(tail -c 1 "$_probe")" ]; then
+					rm -f "$_probe"; return 124
+				fi
+				;;
+			*) rm -f "$_probe"; return 124 ;;
+		esac
+	fi
 	sed -e '1d' "$_probe"; rm -f "$_probe"
 	return 0
 }
@@ -448,12 +465,12 @@ if emit_df disk Disk -P; then
 fi
 echo "[inode]"
 if emit_df inode Inode -i zfs; then
-    printf '%s\n' "$_out" | df_unwrap | awk '
-NR == 1 { print "Filesystem itotal iused ifree %iused Mounted on"; next }
-$6 == "-" { printf "%s %s %s %s %s %s\n", $1, "-", "-", "-", $8, $9; next }
-($6 + $7) <= 0 { next }
-{ printf "%s %d %d %d %s %s\n", $1, $6+$7, $6, $7, $8, $9 }
-'
+    # Send df -i as NetBSD prints it (columns iUsed iAvail %iCap). The server
+    # reads them by name and reshapes to its canonical layout. Still drop a
+    # filesystem with no inode accounting: NetBSD reports it as a 0 total
+    # (iUsed=iAvail=0), which would otherwise read as 100% full; keep the "-"
+    # marker rows.
+    printf '%s\n' "$_out" | df_unwrap | awk 'NR<2 || $6 == "-" || ($6 + $7) > 0'
 fi
 echo "[mount]"
 mount

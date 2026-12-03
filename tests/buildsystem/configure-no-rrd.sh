@@ -77,21 +77,7 @@ cd "$SRC"
 # the RRD probe regardless of host fping state.
 export USEXYMONPING=y
 
-# configure.server bails when its make-utility is not GNU make, which on the
-# BSDs it never is: make(1) is BSD make there and GNU make is gmake. The run
-# then aborts before the RRD probe and this test skips for a dependency the
-# host has. Hand it the MAKE= configure.server prints when it bails, detected
-# the way configure.server detects it so the two cannot drift.
-make_is_gnu() {
-	local version
-	version=$(first_line "$("$1" -version 2>&1 || true)")
-	[ "$(awk '{print $1 " " $2}' <<<"$version")" = "GNU Make" ]
-}
-if [ -z "${MAKE:-}" ] && ! make_is_gnu make; then
-	if command -v gmake >/dev/null 2>&1 && make_is_gnu gmake; then
-		export MAKE=gmake
-	fi
-fi
+configure_make
 
 LOG="$TMP/configure.log"
 set +e
@@ -117,7 +103,8 @@ fi
 # Pin the failure to the RRD abort code path in configure.server.
 if ! grep -q "RRDtool probe failed" "$LOG"; then
 	# configure.server runs several prerequisite probes *before* it reaches the
-	# mocked RRD stub: GNU make, then build/{fping,pcre,c-ares}.sh. PCRE and
+	# mocked RRD stub: build/{fping,pcre,c-ares}.sh (GNU make, checked earlier
+	# still, configure_make above has settled). PCRE and
 	# c-ares each exit non-zero and abort configure when their -dev package is
 	# missing -- common on a client-only lane (e.g. ct-server), where the
 	# server/xymonnet dependencies (libc-ares-dev in particular) are not
@@ -130,7 +117,7 @@ if ! grep -q "RRDtool probe failed" "$LOG"; then
 	# tarball/autopkgtest portability goal: declare the host dependency and skip
 	# when it's not met.
 	if ! grep -q "forcing RRDOK=NO" "$LOG"; then
-		skip "configure aborted before the RRD probe (unmet server prerequisite: GNU make / PCRE / c-ares / ...)"
+		skip "configure aborted before the RRD probe (unmet server prerequisite: PCRE / c-ares / ...)"
 	fi
 	# The stub ran (RRD path reached) but configure did not abort via it: that
 	# is the actual #84 regression -- silent ENABLERRD=n continue.
