@@ -715,7 +715,7 @@ install_staged_make() {
 
   if [ "${VARIANT}" = "client" ] || [ "${VARIANT}" = "localclient" ]; then
     local install_clienttargets="lib-client common-client"
-    as_root "${MAKE_BIN}" -j2 -C build merge-lines merge-sects
+    as_root "${MAKE_BIN}" -j2 -C build merge-lines merge-sects install-safe
     if [ "${VARIANT}" = "localclient" ]; then
       install_clienttargets="lib-client common-client build-build"
     fi
