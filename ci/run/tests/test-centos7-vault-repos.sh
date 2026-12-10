@@ -34,17 +34,17 @@ assert_equals() {
 
 test_centos7_vault_root_selection() {
   assert_equals \
-    "http://vault.centos.org/7.9.2009" \
+    "https://vault.centos.org/7.9.2009" \
     "$(ci_deps_centos7_vault_root x86_64)" \
     "x86_64 should use the primary CentOS 7 vault"
 
   assert_equals \
-    "http://vault.centos.org/altarch/7.9.2009" \
+    "https://vault.centos.org/altarch/7.9.2009" \
     "$(ci_deps_centos7_vault_root aarch64)" \
     "aarch64 should use the CentOS 7 altarch vault"
 
   assert_equals \
-    "http://vault.centos.org/altarch/7.9.2009" \
+    "https://vault.centos.org/altarch/7.9.2009" \
     "$(ci_deps_centos7_vault_root ppc64le)" \
     "ppc64le should use the CentOS 7 altarch vault"
 
@@ -54,7 +54,7 @@ test_centos7_vault_root_selection() {
     "armv7l should normalize to armhfp"
 
   assert_equals \
-    "http://vault.centos.org/altarch/7.9.2009" \
+    "https://vault.centos.org/altarch/7.9.2009" \
     "$(ARCHITECTURE=ppc64le ci_deps_centos7_vault_root)" \
     "ARCHITECTURE=ppc64le should use the CentOS 7 altarch vault even without rpm/uname detection"
 
@@ -91,14 +91,14 @@ test_centos7_vault_repo_generation() {
   }
 
   ci_deps_install_centos7_vault_repo "${repo_file}" aarch64
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/altarch/7.9.2009/os/\$basearch/"
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/altarch/7.9.2009/updates/\$basearch/"
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/altarch/7.9.2009/extras/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/altarch/7.9.2009/os/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/altarch/7.9.2009/updates/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/altarch/7.9.2009/extras/\$basearch/"
 
   ci_deps_install_centos7_vault_repo "${repo_file}" x86_64
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/7.9.2009/os/\$basearch/"
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/7.9.2009/updates/\$basearch/"
-  assert_file_contains_text "${repo_file}" "baseurl=http://vault.centos.org/7.9.2009/extras/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/7.9.2009/os/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/7.9.2009/updates/\$basearch/"
+  assert_file_contains_text "${repo_file}" "baseurl=https://vault.centos.org/7.9.2009/extras/\$basearch/"
 
   ci_deps_install_epel7_archive_repo "${epel_repo_file}"
   assert_file_contains_text "${epel_repo_file}" "[ci-epel7-archive]"

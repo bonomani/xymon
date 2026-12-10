@@ -1120,10 +1120,10 @@ ci_deps_centos7_vault_root() {
 
   case "${basearch}" in
     aarch64|armhfp|ppc64le)
-      printf '%s\n' "http://vault.centos.org/altarch/7.9.2009"
+      printf '%s\n' "https://vault.centos.org/altarch/7.9.2009"
       ;;
     *)
-      printf '%s\n' "http://vault.centos.org/7.9.2009"
+      printf '%s\n' "https://vault.centos.org/7.9.2009"
       ;;
   esac
 }
