@@ -99,6 +99,13 @@ jobs:
         id: lane_run_host_container
         if: ${{ steps.lane_ctx.outputs.runtime_execution != 'vm' }}
         continue-on-error: ${{ steps.lane_ctx.outputs.continue_on_error == 'true' }}
+        # Backstop, like the BSD/Solaris VM steps below: a healthy host or
+        # container lane finishes well under the job's 180-min cap (the slowest,
+        # macOS server, ~100 min), but a stuck or crawling emulated install
+        # would otherwise burn the whole job budget and hold up the batch. Bound
+        # it above the healthy worst case and below the job cap so the lane
+        # reports a clean step timeout instead.
+        timeout-minutes: 150
         shell: bash
         env:
           LANE_ENV_FILE: ${{ steps.lane_env.outputs.path }}
