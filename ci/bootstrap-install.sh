@@ -715,7 +715,10 @@ install_staged_make() {
 
   if [ "${VARIANT}" = "client" ] || [ "${VARIANT}" = "localclient" ]; then
     local install_clienttargets="lib-client common-client"
-    as_root "${MAKE_BIN}" -j2 -C build merge-lines merge-sects install-safe
+    # CC on the command line, not from the environment: as_root runs sudo, which
+    # drops the CC exported above, and build/Makefile then falls back to "cc" --
+    # absent on Solaris 11.4, which has only gcc.
+    as_root "${MAKE_BIN}" -j2 -C build CC="${CC:-${CI_COMPILER}}" merge-lines merge-sects install-safe
     if [ "${VARIANT}" = "localclient" ]; then
       install_clienttargets="lib-client common-client build-build"
     fi
