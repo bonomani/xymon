@@ -580,6 +580,43 @@ def discover_docker_releases(
     return discovered
 
 
+def builder_versions(platform_os: str, arch: str, asset_names: list[str]) -> list[str]:
+    """The versions a builder release ships an image of, for one OS and arch.
+
+    Assets are named <os>-<version>-<arch>.qcow2 or .tar.zst (netbsd-builder
+    since its v1.0.0); any other asset -- another arch, a checksum -- is skipped.
+    """
+    pattern = re.compile(
+        rf"^{re.escape(platform_os)}-(\d+(?:\.\d+)*)-{re.escape(arch)}\.(?:qcow2|tar\.zst)$"
+    )
+    versions = {m.group(1) for name in asset_names if (m := pattern.match(name))}
+    return sorted(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
+
+
+def discover_builder_sources(bsd_sources: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Add every version a listed builder ships, beside the hand-written sources.
+
+    platform-bsd-sources.yaml names the builder repo and arch of each OS; the
+    versions come from the builder's latest release, so a new release reaches
+    the selection rules without anyone listing it. A listed entry is kept as is.
+    """
+    builders = sorted(
+        {
+            (str(e["os"]), str(e["repo"]), str(e["arch"]))
+            for e in bsd_sources.values()
+            if e.get("repo") and e.get("os") and e.get("arch")
+        }
+    )
+    merged = dict(bsd_sources)
+    for platform_os, repo, arch in builders:
+        assets = [a.get("name", "") for a in fetch_latest_release(repo).get("assets", [])]
+        for version in builder_versions(platform_os, arch, assets):
+            platform_id = f"{platform_os}-{version.replace('.', '_')}"
+            if platform_id not in merged:
+                merged[platform_id] = {"os": platform_os, "version": version, "repo": repo, "arch": arch}
+    return merged
+
+
 def discover_vm_releases(
     platform_catalog: dict[str, dict[str, Any]],
     bsd_sources: dict[str, dict[str, Any]],
@@ -1308,7 +1345,7 @@ def export_catalog(*, refresh_container_manifests: bool = False):
     bsd_sources = load_bsd_sources()
     host_runners = load_host_runners()
     discovered_docker_releases = discover_docker_releases(platform_catalog, selection_policy)
-    discovered_vm_releases = discover_vm_releases(platform_catalog, bsd_sources)
+    discovered_vm_releases = discover_vm_releases(platform_catalog, discover_builder_sources(bsd_sources))
     discovered_host_releases = discover_host_releases(platform_catalog, host_runners)
     all_platform_releases = {
         **discovered_vm_releases,
@@ -1577,6 +1614,25 @@ def run_self_test() -> int:
     kept = select("containers", "fedora", {"keep_latest_n_stable": 2, "released_from": "fedora-fixture"}, fedora)
     check(kept == {"fedora-43", "fedora-44"},
           f"newest 2 released Fedora versions are 44 and 43, not the unreleased 45/46 (kept {sorted(kept)})")
+
+    assets = [
+        "netbsd-9.5-x86-64.tar.zst", "netbsd-10.2-x86-64.tar.zst", "netbsd-11.1-x86-64.tar.zst",
+        "netbsd-11.1-arm64.tar.zst", "netbsd-10.1-sparc64.tar.zst", "openbsd-8.0-x86-64.qcow2",
+        "netbsd-11.1-x86-64.tar.zst.sha256", "netbsd-x86-64.tar.zst",
+    ]
+    got = builder_versions("netbsd", "x86-64", assets)
+    check(got == ["9.5", "10.2", "11.1"],
+          f"a builder's x86-64 NetBSD images give 9.5, 10.2, 11.1, sorted by number, nothing else (got {got})")
+    got = builder_versions("freebsd", "x86-64", assets)
+    check(got == [], f"another OS's images give no FreeBSD version (got {got})")
+
+    netbsd = {
+        f"netbsd-{v.replace('.', '_')}": {"runtime": "vm", "platform_os": "netbsd", "platform_version": v}
+        for v in ("9.5", "10.0", "10.1", "10.2", "11.0", "11.1")
+    }
+    kept = select("vms", "netbsd", {"keep_latest_n_major": 2}, netbsd)
+    check(kept == {"netbsd-10_0", "netbsd-10_1", "netbsd-10_2", "netbsd-11_0", "netbsd-11_1"},
+          f"the two newest NetBSD majors keep every 10.x and 11.x, and drop 9.5 (kept {sorted(kept)})")
 
     print(f"{'FAIL' if failures else 'PASS'}: self-test, {failures} failure(s)")
     return 1 if failures else 0
