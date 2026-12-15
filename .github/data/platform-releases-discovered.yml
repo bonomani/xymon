@@ -17,11 +17,6 @@ platforms:
     platform_os: almalinux
     platform_version: '9'
     image: almalinux:9
-  alpine-3_21:
-    runtime: docker
-    platform_os: alpine
-    platform_version: '3.21'
-    image: alpine:3.21
   alpine-3_22:
     runtime: docker
     platform_os: alpine
@@ -37,6 +32,11 @@ platforms:
     platform_os: alpine
     platform_version: '3.24'
     image: alpine:3.24
+  alpine-3_25:
+    runtime: docker
+    platform_os: alpine
+    platform_version: '3.25'
+    image: alpine:3.25
   alpine-edge:
     runtime: docker
     platform_os: alpine
@@ -97,16 +97,16 @@ platforms:
     platform_os: debian
     platform_version: 13-slim
     image: debian:13-slim
-  fedora-43:
-    runtime: docker
-    platform_os: fedora
-    platform_version: '43'
-    image: fedora:43
   fedora-44:
     runtime: docker
     platform_os: fedora
     platform_version: '44'
     image: fedora:44
+  fedora-45:
+    runtime: docker
+    platform_os: fedora
+    platform_version: '45'
+    image: fedora:45
   freebsd-14_3:
     runtime: vm
     platform_os: freebsd
@@ -197,6 +197,13 @@ platforms:
     provider: cross-platform-actions
     repo: cross-platform-actions/netbsd-builder
     source_arch: x86-64
+  netbsd-10_2:
+    runtime: vm
+    platform_os: netbsd
+    platform_version: '10.2'
+    provider: cross-platform-actions
+    repo: cross-platform-actions/netbsd-builder
+    source_arch: x86-64
   netbsd-11_0:
     runtime: vm
     platform_os: netbsd
@@ -204,12 +211,12 @@ platforms:
     provider: cross-platform-actions
     repo: cross-platform-actions/netbsd-builder
     source_arch: x86-64
-  openbsd-7_6:
+  netbsd-11_1:
     runtime: vm
-    platform_os: openbsd
-    platform_version: '7.6'
+    platform_os: netbsd
+    platform_version: '11.1'
     provider: cross-platform-actions
-    repo: cross-platform-actions/openbsd-builder
+    repo: cross-platform-actions/netbsd-builder
     source_arch: x86-64
   openbsd-7_7:
     runtime: vm
@@ -229,6 +236,13 @@ platforms:
     runtime: vm
     platform_os: openbsd
     platform_version: '7.9'
+    provider: cross-platform-actions
+    repo: cross-platform-actions/openbsd-builder
+    source_arch: x86-64
+  openbsd-8_0:
+    runtime: vm
+    platform_os: openbsd
+    platform_version: '8.0'
     provider: cross-platform-actions
     repo: cross-platform-actions/openbsd-builder
     source_arch: x86-64

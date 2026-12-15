@@ -102,50 +102,6 @@ platforms:
         container_runner_labels:
         - ubuntu-22.04
         - ubuntu-24.04
-  alpine-3_21:
-    runtime: docker
-    platform_os: alpine
-    platform_version: '3.21'
-    image: alpine:3.21
-    digest: sha256:ce64758a109eb420d874a118f87920e625e12d3634e03b4a5573fd9f6e5d3507
-    discovered_arches:
-    - amd64
-    - arm32v7
-    - arm64
-    - ppc64le
-    - riscv64
-    - s390x
-    host_support:
-      amd64:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04
-        - ubuntu-24.04
-      arm32v7:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04
-        - ubuntu-24.04
-      arm64:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04-arm
-        - ubuntu-24.04-arm
-      ppc64le:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04
-        - ubuntu-24.04
-      riscv64:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04
-        - ubuntu-24.04
-      s390x:
-        direct_runner_labels: []
-        container_runner_labels:
-        - ubuntu-22.04
-        - ubuntu-24.04
   alpine-3_22:
     runtime: docker
     platform_os: alpine
@@ -240,6 +196,50 @@ platforms:
     platform_version: '3.24'
     image: alpine:3.24
     digest: sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+    discovered_arches:
+    - amd64
+    - arm32v7
+    - arm64
+    - ppc64le
+    - riscv64
+    - s390x
+    host_support:
+      amd64:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04
+        - ubuntu-24.04
+      arm32v7:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04
+        - ubuntu-24.04
+      arm64:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04-arm
+        - ubuntu-24.04-arm
+      ppc64le:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04
+        - ubuntu-24.04
+      riscv64:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04
+        - ubuntu-24.04
+      s390x:
+        direct_runner_labels: []
+        container_runner_labels:
+        - ubuntu-22.04
+        - ubuntu-24.04
+  alpine-3_25:
+    runtime: docker
+    platform_os: alpine
+    platform_version: '3.25'
+    image: alpine:3.25
+    digest: sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     discovered_arches:
     - amd64
     - arm32v7
@@ -626,12 +626,12 @@ platforms:
         container_runner_labels:
         - ubuntu-22.04
         - ubuntu-24.04
-  fedora-43:
+  fedora-44:
     runtime: docker
     platform_os: fedora
-    platform_version: '43'
-    image: fedora:43
-    digest: sha256:a651ddf48ea28a06ed4e1e6519f51c9f47e7a5a138722ade87369b8fbb7e5b42
+    platform_version: '44'
+    image: fedora:44
+    digest: sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
     discovered_arches:
     - amd64
     - arm64
@@ -658,12 +658,12 @@ platforms:
         container_runner_labels:
         - ubuntu-22.04
         - ubuntu-24.04
-  fedora-44:
+  fedora-45:
     runtime: docker
     platform_os: fedora
-    platform_version: '44'
-    image: fedora:44
-    digest: sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+    platform_version: '45'
+    image: fedora:45
+    digest: sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     discovered_arches:
     - amd64
     - arm64
@@ -1049,12 +1049,12 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/netbsd-builder
-    release_tag: v1.1.0
-    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.1.0
+    release_tag: v1.3.0
+    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.3.0
     asset_name: netbsd-10.0-x86-64.tar.zst
-    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.1.0/netbsd-10.0-x86-64.tar.zst
-    asset_size: 264914031
-    asset_updated_at: '2026-09-08T17:21:09Z'
+    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.3.0/netbsd-10.0-x86-64.tar.zst
+    asset_size: 268462949
+    asset_updated_at: '2026-11-07T06:43:40Z'
   netbsd-10_1:
     runtime: vm
     platform_os: netbsd
@@ -1065,12 +1065,28 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/netbsd-builder
-    release_tag: v1.1.0
-    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.1.0
+    release_tag: v1.3.0
+    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.3.0
     asset_name: netbsd-10.1-x86-64.tar.zst
-    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.1.0/netbsd-10.1-x86-64.tar.zst
-    asset_size: 268209916
-    asset_updated_at: '2026-09-08T17:37:35Z'
+    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.3.0/netbsd-10.1-x86-64.tar.zst
+    asset_size: 268756808
+    asset_updated_at: '2026-11-07T06:44:36Z'
+  netbsd-10_2:
+    runtime: vm
+    platform_os: netbsd
+    provider: cross-platform-actions
+    os: netbsd
+    version: '10.2'
+    source_arch: x86-64
+    discovered_arches:
+    - amd64
+    repo: cross-platform-actions/netbsd-builder
+    release_tag: v1.3.0
+    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.3.0
+    asset_name: netbsd-10.2-x86-64.tar.zst
+    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.3.0/netbsd-10.2-x86-64.tar.zst
+    asset_size: 267151942
+    asset_updated_at: '2026-11-07T06:40:58Z'
   netbsd-11_0:
     runtime: vm
     platform_os: netbsd
@@ -1081,28 +1097,28 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/netbsd-builder
-    release_tag: v1.1.0
-    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.1.0
+    release_tag: v1.3.0
+    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.3.0
     asset_name: netbsd-11.0-x86-64.tar.zst
-    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.1.0/netbsd-11.0-x86-64.tar.zst
-    asset_size: 279787105
-    asset_updated_at: '2026-09-08T17:41:11Z'
-  openbsd-7_6:
+    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.3.0/netbsd-11.0-x86-64.tar.zst
+    asset_size: 280614131
+    asset_updated_at: '2026-11-07T06:44:09Z'
+  netbsd-11_1:
     runtime: vm
-    platform_os: openbsd
+    platform_os: netbsd
     provider: cross-platform-actions
-    os: openbsd
-    version: '7.6'
+    os: netbsd
+    version: '11.1'
     source_arch: x86-64
     discovered_arches:
     - amd64
-    repo: cross-platform-actions/openbsd-builder
-    release_tag: v0.14.0
-    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.14.0
-    asset_name: openbsd-7.6-x86-64.qcow2
-    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.14.0/openbsd-7.6-x86-64.qcow2
-    asset_size: 692649984
-    asset_updated_at: '2026-08-10T07:57:17Z'
+    repo: cross-platform-actions/netbsd-builder
+    release_tag: v1.3.0
+    release_url: https://github.com/cross-platform-actions/netbsd-builder/releases/tag/v1.3.0
+    asset_name: netbsd-11.1-x86-64.tar.zst
+    asset_url: https://github.com/cross-platform-actions/netbsd-builder/releases/download/v1.3.0/netbsd-11.1-x86-64.tar.zst
+    asset_size: 283083944
+    asset_updated_at: '2026-11-07T06:43:06Z'
   openbsd-7_7:
     runtime: vm
     platform_os: openbsd
@@ -1113,12 +1129,12 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/openbsd-builder
-    release_tag: v0.14.0
-    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.14.0
+    release_tag: v0.15.0
+    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.15.0
     asset_name: openbsd-7.7-x86-64.qcow2
-    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.14.0/openbsd-7.7-x86-64.qcow2
-    asset_size: 758710272
-    asset_updated_at: '2026-08-10T07:44:05Z'
+    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.15.0/openbsd-7.7-x86-64.qcow2
+    asset_size: 759889920
+    asset_updated_at: '2026-10-21T19:40:59Z'
   openbsd-7_8:
     runtime: vm
     platform_os: openbsd
@@ -1129,12 +1145,12 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/openbsd-builder
-    release_tag: v0.14.0
-    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.14.0
+    release_tag: v0.15.0
+    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.15.0
     asset_name: openbsd-7.8-x86-64.qcow2
-    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.14.0/openbsd-7.8-x86-64.qcow2
-    asset_size: 791150592
-    asset_updated_at: '2026-08-10T07:48:24Z'
+    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.15.0/openbsd-7.8-x86-64.qcow2
+    asset_size: 675348480
+    asset_updated_at: '2026-10-21T19:22:36Z'
   openbsd-7_9:
     runtime: vm
     platform_os: openbsd
@@ -1145,12 +1161,28 @@ platforms:
     discovered_arches:
     - amd64
     repo: cross-platform-actions/openbsd-builder
-    release_tag: v0.14.0
-    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.14.0
+    release_tag: v0.15.0
+    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.15.0
     asset_name: openbsd-7.9-x86-64.qcow2
-    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.14.0/openbsd-7.9-x86-64.qcow2
-    asset_size: 669057024
-    asset_updated_at: '2026-08-10T07:39:29Z'
+    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.15.0/openbsd-7.9-x86-64.qcow2
+    asset_size: 656539648
+    asset_updated_at: '2026-10-22T06:49:01Z'
+  openbsd-8_0:
+    runtime: vm
+    platform_os: openbsd
+    provider: cross-platform-actions
+    os: openbsd
+    version: '8.0'
+    source_arch: x86-64
+    discovered_arches:
+    - amd64
+    repo: cross-platform-actions/openbsd-builder
+    release_tag: v0.15.0
+    release_url: https://github.com/cross-platform-actions/openbsd-builder/releases/tag/v0.15.0
+    asset_name: openbsd-8.0-x86-64.qcow2
+    asset_url: https://github.com/cross-platform-actions/openbsd-builder/releases/download/v0.15.0/openbsd-8.0-x86-64.qcow2
+    asset_size: 815595520
+    asset_updated_at: '2026-10-21T19:54:35Z'
   opensuse-leap-15_6:
     runtime: docker
     platform_os: opensuse_leap
@@ -1501,6 +1533,15 @@ platforms:
         container_runner_labels:
         - ubuntu-22.04
         - ubuntu-24.04
+  solaris-11_4:
+    runtime: vm
+    platform_os: solaris
+    provider: vmactions
+    os: solaris
+    version: '11.4'
+    source_arch: x86-64
+    discovered_arches:
+    - amd64
   ubuntu-22_04:
     runtime: docker
     platform_os: ubuntu
