@@ -8,12 +8,12 @@ preferred_platforms:
   primary_arch: amd64
   excluded_from_primary: []
 - family: alpine
-  primary_platform_id: alpine-3_24
+  primary_platform_id: alpine-3_25
   ordered_platform_ids:
+  - alpine-3_25
   - alpine-3_24
   - alpine-3_23
   - alpine-3_22
-  - alpine-3_21
   - alpine-edge
   primary_arch: amd64
   excluded_from_primary:
@@ -48,10 +48,10 @@ preferred_platforms:
   primary_arch: amd64
   excluded_from_primary: []
 - family: fedora
-  primary_platform_id: fedora-44
+  primary_platform_id: fedora-45
   ordered_platform_ids:
+  - fedora-45
   - fedora-44
-  - fedora-43
   primary_arch: amd64
   excluded_from_primary: []
 - family: freebsd
@@ -76,20 +76,22 @@ preferred_platforms:
   - xcode-27
   - macos-latest
 - family: netbsd
-  primary_platform_id: netbsd-11_0
+  primary_platform_id: netbsd-11_1
   ordered_platform_ids:
+  - netbsd-11_1
   - netbsd-11_0
+  - netbsd-10_2
   - netbsd-10_1
   - netbsd-10_0
   primary_arch: amd64
   excluded_from_primary: []
 - family: openbsd
-  primary_platform_id: openbsd-7_9
+  primary_platform_id: openbsd-8_0
   ordered_platform_ids:
+  - openbsd-8_0
   - openbsd-7_9
   - openbsd-7_8
   - openbsd-7_7
-  - openbsd-7_6
   primary_arch: amd64
   excluded_from_primary: []
 - family: opensuse
@@ -117,6 +119,12 @@ preferred_platforms:
   - rockylinux-10
   - rockylinux-9
   - rockylinux-8
+  primary_arch: amd64
+  excluded_from_primary: []
+- family: solaris
+  primary_platform_id: solaris-11_4
+  ordered_platform_ids:
+  - solaris-11_4
   primary_arch: amd64
   excluded_from_primary: []
 - family: ubuntu
