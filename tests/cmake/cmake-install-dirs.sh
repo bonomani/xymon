@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# tests/buildsystem/cmake-install-dirs.sh
+# tests/cmake/cmake-install-dirs.sh
 #
 # A CMake install creates every directory 755, and every parent it makes for
 # one, whatever the umask, as the make build's install-dirs does

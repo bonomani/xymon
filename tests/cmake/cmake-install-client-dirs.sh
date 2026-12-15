@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# tests/buildsystem/cmake-install-client-dirs.sh
+# tests/cmake/cmake-install-client-dirs.sh
 #
 # The CMake build takes the client's etc, bin, tmp and logs directories as the
 # make build does (install-client-dirs.sh): -DINSTALLCLIENT{ETC,BIN,TMP,LOG}DIR.
