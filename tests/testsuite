@@ -285,6 +285,11 @@ area_in_variant() {
 			case $variant in server|localclient) return 0 ;; *) return 1 ;; esac ;;
 		server|web|xymond|rrd|xymonnet|integration)
 			case $variant in server) return 0 ;; *) return 1 ;; esac ;;
+		# The CMake build's own install, which only a run through
+		# tests/testsuite-cmake has: a make build has no such build to
+		# install, so the area is filtered there, not skipped.
+		cmake)
+			[ -n "${XYMON_CMAKE_BUILDDIR:-}" ] && return 0; return 1 ;;
 		*)
 			return 2 ;;
 	esac

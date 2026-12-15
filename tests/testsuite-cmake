@@ -18,8 +18,8 @@
 #   - PCRELIBS, RRDLIBS, RRDINCDIR, RRDDEF and XYMONLOGDIR, which a make
 #     build's Makefile holds and xymon_makevar reads;
 #   - XYMON_VARIANT, the build's own.
-#   - XYMON_CMAKE_BUILDDIR, BUILDDIR itself, for a test of the CMake build's
-#     own install.
+#   - XYMON_CMAKE_BUILDDIR, BUILDDIR itself, for the tests of the CMake
+#     build's own install: the tests/cmake area, which only this provides.
 #
 # Tests of the make build itself -- configure, the Makefiles, their install
 # rules -- still skip: a CMake build has none of them.
