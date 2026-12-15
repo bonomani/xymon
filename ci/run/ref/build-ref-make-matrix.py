@@ -52,7 +52,7 @@ SUPPORTED_COVERAGE_POLICY_FILTERS = {
     "all",
 }
 SUPPORTED_ROLLING_POLICY_FILTERS = {"exclude", "primary_only", "include"}
-SUPPORTED_RELEASE_POLICY_FILTERS = {"all", "newest"}
+SUPPORTED_RELEASE_POLICY_FILTERS = {"all", "ends", "newest"}
 
 
 def parse_string_list(value, context: str, *, supported_values=None):
@@ -264,15 +264,20 @@ def release_sort_key(platform_version: str):
     return tuple(int(n) for n in re.findall(r"\d+", str(platform_version)))
 
 
-def keep_newest_releases(entries, platform_catalog):
+def keep_newest_releases(entries, platform_catalog, oldest_too=False):
     """One lane per family, variant and architecture: the newest release.
 
     A family's lanes differ by release (FreeBSD 14.3 to 15.1), and a change is
     usually checked well enough on one. The newest numbered release is kept; a
     rolling one (edge, latest, tumbleweed) is kept only where the family has
     no numbered release. The order of the lanes kept is not changed.
+
+    With oldest_too (release policy "ends"), the oldest numbered release the
+    lane file lists is kept as well: breakage shows at the edges, a new
+    compiler or tool at one end, a missing function or flag at the other.
     """
     best = {}
+    oldest = {}
     for index, entry in enumerate(entries):
         lane = entry["lane"]
         version = str(
@@ -284,7 +289,11 @@ def keep_newest_releases(entries, platform_catalog):
         group = (entry["family"], lane.get("variant"), lane.get("artifact_arch"))
         if group not in best or rank > best[group][0]:
             best[group] = (rank, index)
-    kept = {index for _, index in best.values()}
+        # The lowest numbered version; on a tie, the first.
+        low = (release_sort_key(version), index)
+        if oldest_too and not rolling and (group not in oldest or low < oldest[group][0]):
+            oldest[group] = (low, index)
+    kept = {index for _, index in best.values()} | {index for _, index in oldest.values()}
     return [entry for index, entry in enumerate(entries) if index in kept]
 
 
@@ -828,11 +837,12 @@ def main():
                 }
             )
 
-    if args.selected_release_policy == "newest":
+    if args.selected_release_policy in ("newest", "ends"):
         # Across runtimes: a family's releases may not all run the same way.
         kept = keep_newest_releases(
             [entry for runtime in runtime_order for entry in matrices[runtime]],
             platform_catalog,
+            oldest_too=args.selected_release_policy == "ends",
         )
         matrices = {
             runtime: [e for e in kept if e["lane"].get("runtime") == runtime]

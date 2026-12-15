@@ -18,7 +18,7 @@ inputs:
     description: Rolling-release platform selection policy.
     required: true
   release_policy:
-    description: Release selection policy (all, or newest for one release per family, variant and architecture).
+    description: Release selection policy (all; newest for one release per family, variant and architecture; ends for its newest and oldest listed).
     required: false
     default: all
   requested_build_tool:
