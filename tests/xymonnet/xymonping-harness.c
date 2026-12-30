@@ -171,7 +171,7 @@ static void load_many(int n)
 /* What one crafted reply looks like; defaults are a good reply for host 0,
  * try 0, sent just now. */
 typedef struct pkt_t {
-	int iphdr, type, hdr_id, seq, payload_id, probe_idx, payload_icmpid, cut;
+	int iphdr, type, hdr_id, seq, payload_id, probe_idx, payload_icmpid, cut, bad_nonce;
 	int64_t age_ns;		/* how long ago the payload says it was sent */
 } pkt_t;
 
@@ -179,7 +179,7 @@ static pkt_t good(void)
 {
 	pkt_t p;
 	p.iphdr = 0; p.type = ICMP_ECHOREPLY; p.hdr_id = myicmpid; p.seq = 1;
-	p.payload_id = 0; p.probe_idx = 0; p.payload_icmpid = myicmpid; p.cut = 0;
+	p.payload_id = 0; p.probe_idx = 0; p.payload_icmpid = myicmpid; p.cut = 0; p.bad_nonce = 0;
 	p.age_ns = 0;
 	return p;
 }
@@ -193,6 +193,7 @@ static int feed(pkt_t p)
 	struct icmp *icmp = (struct icmp *)(buf + off);
 	struct pingdata_t pd;
 	int64_t sent;
+	int h;
 
 	memset(buf, 0, sizeof(buf));
 	memset(&pd, 0, sizeof(pd));
@@ -206,6 +207,14 @@ static int feed(pkt_t p)
 	sent = mono_ns() - p.age_ns;
 	pd.timesent.tv_sec  = sent / 1000000000LL;
 	pd.timesent.tv_nsec = sent % 1000000000LL;
+	/* RTT is now measured against the send time xymonping stored locally, and a
+	 * reply must echo back the per-probe token: set both for the host and try
+	 * this packet names, so a good packet is accepted with rtt == age_ns. */
+	h = p.seq - 1;
+	if (h >= 0 && h < hostcount && hosts[h]->sent_ns && p.probe_idx >= 0 && p.probe_idx < hosts[h]->probe_slots) {
+		hosts[h]->sent_ns[p.probe_idx] = sent;
+		pd.nonce = p.bad_nonce ? (hosts[h]->nonce[p.probe_idx] ^ 0x5A5A5A5AU) : hosts[h]->nonce[p.probe_idx];
+	}
 	memcpy(buf + off + sizeof(struct icmp), &pd, sizeof(pd));
 	if (send(sv[1], buf, off + sizeof(struct icmp) + sizeof(struct pingdata_t) - p.cut, 0) < 0) {
 		perror("send"); exit(2);
@@ -252,6 +261,10 @@ static int feed6(int dgram, int seq, int hdr_id)
 	pd.probe_idx = 0;
 	pd.icmpid    = myicmpid;
 	getntimer(&pd.timesent);
+	if ((seq - 1) >= 0 && (seq - 1) < hostcount && hosts[seq-1]->sent_ns && hosts[seq-1]->probe_slots > 0) {
+		hosts[seq-1]->sent_ns[0] = mono_ns();
+		pd.nonce = hosts[seq-1]->nonce[0];
+	}
 	memcpy(buf + sizeof(struct icmp6_hdr), &pd, sizeof(pd));
 	if (send(sv[1], buf, sizeof(struct icmp6_hdr) + sizeof(struct pingdata_t), 0) < 0) { perror("send"); exit(2); }
 	(void)get_response(sv[0], AF_INET6, dgram);
@@ -374,6 +387,8 @@ int main(void)
 	CHECK(hostcount == 2, "two hosts loaded, the line that is not an address dropped");
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(2, sizeof(uint8_t));
+		hosts[i]->sent_ns     = (int64_t *)calloc(2, sizeof(int64_t));
+		hosts[i]->nonce       = (uint32_t *)calloc(2, sizeof(uint32_t));
 		hosts[i]->probe_slots = 2;
 	}
 
@@ -417,6 +432,10 @@ int main(void)
 	waiting(); p = good(); p.age_ns = 2000000000LL;
 	CHECK(feed(p) == 0, "a reply later than the timeout is ignored, though read before the try expired");
 	CHECK(hosts[0]->probe_state[0] == PS_SENT, "a late reply leaves the try for its expiry to settle");
+
+	/* A reply must echo back the per-probe token, or it is not ours. */
+	waiting(); p = good(); p.bad_nonce = 1;
+	CHECK(feed(p) == 0 && hosts[0]->probe_state[0] == PS_SENT, "a reply with the wrong token is ignored");
 
 	/* --samples: the reply's rtt is kept in the slot of its ping. */
 	hosts[0]->samples_usec = (unsigned long *)calloc(2, sizeof(unsigned long));
@@ -591,6 +610,8 @@ int main(void)
 	CHECK(hostcount == 2 && hosts[1]->family == AF_INET6, "::1 is loaded as IPv6");
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(1, sizeof(uint8_t));
+		hosts[i]->sent_ns     = (int64_t *)calloc(1, sizeof(int64_t));
+		hosts[i]->nonce       = (uint32_t *)calloc(1, sizeof(uint32_t));
 		hosts[i]->probe_slots = 1;
 		hosts[i]->probe_state[0] = PS_SENT;
 	}
@@ -643,6 +664,8 @@ int main(void)
 	load("127.0.0.1\n127.0.0.2\n");
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(2, sizeof(uint8_t));
+		hosts[i]->sent_ns     = (int64_t *)calloc(2, sizeof(int64_t));
+		hosts[i]->nonce       = (uint32_t *)calloc(2, sizeof(uint32_t));
 		hosts[i]->probe_slots = 2;
 	}
 	harness_dgram = 1;
