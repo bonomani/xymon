@@ -1007,6 +1007,8 @@ int main(int argc, char *argv[])
 		else if (strncmp(argv[argi], "--responses=", 11) == 0) {
 			char *delim = strchr(argv[argi], '=');
 			minresponses = atoi(delim+1);
+			/* 0/negative would make every host "done" before any ping is sent. */
+			if (minresponses < 1) minresponses = 1;
 		}
 		else if (strncmp(argv[argi], "--samples=", 10) == 0) {
 			char *delim = strchr(argv[argi], '=');
@@ -1029,7 +1031,10 @@ int main(int argc, char *argv[])
 		}
 		else if (strncmp(argv[argi], "--max-pps=", 10) == 0) {
 			char *delim = strchr(argv[argi], '=');
-			senddelay = (1000000 / atoi(delim+1));
+			int pps = atoi(delim+1);
+			/* 0/negative/non-numeric would divide by zero or make a negative delay. */
+			if (pps >= 1 && pps <= 1000000) senddelay = 1000000 / pps;
+			else errprintf("Ignoring --max-pps=%s: it must be 1..1000000\n", delim+1);
 		}
 		else if (strncmp(argv[argi], "--debug", 7) == 0) {
 			char *delim = strchr(argv[argi], '=');
