@@ -80,6 +80,7 @@ typedef struct hostdata_t {
 	struct timespec rtt_total;
 	unsigned long *samples_usec;	/* --samples: rtt in usec per probe_idx; NULL otherwise */
 	uint8_t       *probe_state;	/* PS_* per probe_idx; legacy allocates [tries] so late replies are rejected after PS_TIMEOUT */
+	int64_t       *sent_ns;		/* mono_ns() send time per probe_idx; RTT is now - this, not the echoed payload */
 	int probe_slots;		/* length of probe_state (and samples_usec): samples_count with --samples, else tries */
 	struct hostdata_t *next;
 } hostdata_t;
@@ -289,7 +290,8 @@ void load_ips(int argc, char *argv[], FILE *fd)
 		for (i = 0; i < hostcount; i++) {
 			hosts[i]->samples_usec  = (unsigned long *)calloc(samples_count, sizeof(unsigned long));
 			hosts[i]->probe_state   = (uint8_t *)calloc(samples_count, sizeof(uint8_t));
-			if (!hosts[i]->samples_usec || !hosts[i]->probe_state) {
+			hosts[i]->sent_ns       = (int64_t *)calloc(samples_count, sizeof(int64_t));
+			if (!hosts[i]->samples_usec || !hosts[i]->probe_state || !hosts[i]->sent_ns) {
 				errprintf("calloc(%d samples) failed for host idx %d; aborting\n", samples_count, i);
 				exit(1);
 			}
@@ -322,8 +324,13 @@ static int64_t mono_ns(void)
 {
 	struct timespec ts;
 
-	/* getntimer() is the build's guarded clock: monotonic where the
-	 * platform has it, the wall clock otherwise. */
+	/* A genuine monotonic clock: scheduler deadlines and RTTs must not jump
+	 * when the wall clock is stepped (NTP, settimeofday). getntimer() cannot
+	 * be used here -- it returns the wall clock. */
+#if defined(CLOCK_MONOTONIC)
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+		return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
+#endif
 	getntimer(&ts);
 	return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
 }
@@ -419,6 +426,11 @@ static int send_probe(int host_idx, int probe_idx)
 	}
 
 
+	/* Record the send time from the local monotonic clock; the RTT is measured
+	 * against this, not the timestamp the reply echoes back. */
+	if (hosts[host_idx]->sent_ns && probe_idx >= 0 && probe_idx < hosts[host_idx]->probe_slots)
+		hosts[host_idx]->sent_ns[probe_idx] = mono_ns();
+
 	sentbytes = sendto(sock, buffer, PING_PACKET_SIZE, 0,
 	                   (struct sockaddr *)&hosts[host_idx]->addr,
 	                   hosts[host_idx]->addrlen);
@@ -451,7 +463,7 @@ int get_response(int sock, int family, int is_dgram)
 	int hdr_size;	/* size of the ICMP/ICMPv6 header in the buffer */
 	struct pingdata_t pingdata;
 	int hostidx;
-	struct timespec rtt;
+	int64_t now_ns = 0, rtt_ns = 0;
 
 	/*
 	 * Read responses from the network.
@@ -471,7 +483,7 @@ int get_response(int sock, int family, int is_dgram)
 		}
 
 		seen++;
-		getntimer(&rtt);
+		now_ns = mono_ns();
 
 		/* An IPv4 raw socket always delivers the IP header; ICMPv6
 		 * sockets never do. An IPv4 SOCK_DGRAM socket leaves it out on
@@ -545,43 +557,37 @@ int get_response(int sock, int family, int is_dgram)
 		 * another run's. */
 		if (is_dgram && (pingdata.icmpid != myicmpid)) continue;
 
-		/* Calculate the round-trip time. */
-		rtt.tv_sec -= pingdata.timesent.tv_sec;
-		rtt.tv_nsec -= pingdata.timesent.tv_nsec;
-		if (rtt.tv_nsec < 0) {
-			rtt.tv_sec--;
-			rtt.tv_nsec += 1000000000;
-		}
-
-		/* As fping does: a reply later than the timeout does not count,
-		 * whenever it is read. */
-		if (((int64_t)rtt.tv_sec * 1000000000LL + rtt.tv_nsec) > try_timeout_ns(pingdata.probe_idx)) continue;
-
-		if (hosts[hostidx]->probe_state) {
-			/* Only a ping still PS_SENT may count: PS_REPLIED rejects
-			 * duplicates, and PS_TIMEOUT rejects a late reply whose
-			 * deadline has passed (otherwise it would revive a ping
-			 * the loop already gave up on). With --samples the rtt
-			 * is kept at the slot the payload carries. */
+		/* Validate the probe BEFORE touching per-probe arrays, then measure the
+		 * RTT against the send time this process recorded on a monotonic clock
+		 * -- never the timestamp the reply echoes, which the remote end sets and
+		 * could make negative or absurd. received++ runs only past this point,
+		 * so a duplicate, late, unsent or out-of-range reply is not counted. */
+		{
 			int pidx = pingdata.probe_idx;
+			int64_t to_ns;
 			if (pidx < 0 || pidx >= hosts[hostidx]->probe_slots) continue;
-			if (hosts[hostidx]->probe_state[pidx] != PS_SENT) continue;
+			if (hosts[hostidx]->probe_state[pidx] != PS_SENT) continue;	/* dup / late / unsent */
+
+			rtt_ns = now_ns - hosts[hostidx]->sent_ns[pidx];
+			if (rtt_ns < 0) rtt_ns = 0;
+			to_ns = try_timeout_ns(pidx);
+			/* As fping does: a reply past its try's timeout does not count. */
+			if (to_ns > 0 && rtt_ns > to_ns) continue;
+
+			hosts[hostidx]->probe_state[pidx] = PS_REPLIED;
 			if (hosts[hostidx]->samples_usec) {
-				hosts[hostidx]->samples_usec[pidx] =
-					(unsigned long)(rtt.tv_sec) * 1000000UL +
-					(unsigned long)(rtt.tv_nsec / 1000);
+				hosts[hostidx]->samples_usec[pidx] = (unsigned long)(rtt_ns / 1000);
 				inflight--;
 			}
-			hosts[hostidx]->probe_state[pidx] = PS_REPLIED;
 		}
 
 		pktcount++;
 		hosts[hostidx]->received += 1;
 		if (hosts[hostidx]->received == minresponses) hosts_pending--;
 
-		/* Add RTT to the total time */
-		hosts[hostidx]->rtt_total.tv_sec += rtt.tv_sec;
-		hosts[hostidx]->rtt_total.tv_nsec += rtt.tv_nsec;
+		/* Add RTT to the total (for the average the legacy output prints). */
+		hosts[hostidx]->rtt_total.tv_sec  += rtt_ns / 1000000000LL;
+		hosts[hostidx]->rtt_total.tv_nsec += rtt_ns % 1000000000LL;
 		if (hosts[hostidx]->rtt_total.tv_nsec >= 1000000000) {
 			hosts[hostidx]->rtt_total.tv_sec++;
 			hosts[hostidx]->rtt_total.tv_nsec -= 1000000000;
@@ -800,7 +806,8 @@ static int retry_main_loop(int timeout_ms, int tries)
 	 * silently weakening reply acceptance. */
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(tries, sizeof(uint8_t));
-		if (!hosts[i]->probe_state) {
+		hosts[i]->sent_ns     = (int64_t *)calloc(tries, sizeof(int64_t));
+		if (!hosts[i]->probe_state || !hosts[i]->sent_ns) {
 			errprintf("calloc(retry state, %d tries) failed for host idx %d; aborting\n", tries, i);
 			exit(1);
 		}
