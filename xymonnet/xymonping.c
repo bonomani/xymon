@@ -686,6 +686,20 @@ static int next_event(pingevent_t *ev)
 		if (have_x && (!have_s || (x.when_ns <= due_s))) due = x.when_ns;
 		else { due = due_s; have_x = 0; }
 
+		/* An expiry whose ping already replied (or timed out, or errored) is
+		 * once its ping has REPLIED is moot: discard it without waiting, so a
+		 * host that already answered does not keep the loop asleep until a long
+		 * --timeout elapses. A ping still PS_SENT is a live deadline, and a
+		 * refused send left PS_SCHED still needs its expiry to drive the retry. */
+		if (have_x && (x.host_idx >= 0) && (x.host_idx < hostcount)) {
+			hostdata_t *xh = hosts[x.host_idx];
+			if (xh->probe_state && (x.probe_idx >= 0) && (x.probe_idx < xh->probe_slots)
+			    && (xh->probe_state[x.probe_idx] == PS_REPLIED)) {
+				evheap_pop(&expiries, ev);
+				continue;
+			}
+		}
+
 		wait_ns = due - mono_ns();
 		if (wait_ns <= 0) {
 			evheap_pop(have_x ? &expiries : &sends, ev);
