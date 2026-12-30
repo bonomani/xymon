@@ -81,6 +81,7 @@ typedef struct hostdata_t {
 	unsigned long *samples_usec;	/* --samples: rtt in usec per probe_idx; NULL otherwise */
 	uint8_t       *probe_state;	/* PS_* per probe_idx; legacy allocates [tries] so late replies are rejected after PS_TIMEOUT */
 	int64_t       *sent_ns;		/* mono_ns() send time per probe_idx; RTT is now - this, not the echoed payload */
+	uint32_t      *nonce;		/* random token per probe_idx, echoed back; a reply must match or it is not ours */
 	int probe_slots;		/* length of probe_state (and samples_usec): samples_count with --samples, else tries */
 	struct hostdata_t *next;
 } hostdata_t;
@@ -291,7 +292,8 @@ void load_ips(int argc, char *argv[], FILE *fd)
 			hosts[i]->samples_usec  = (unsigned long *)calloc(samples_count, sizeof(unsigned long));
 			hosts[i]->probe_state   = (uint8_t *)calloc(samples_count, sizeof(uint8_t));
 			hosts[i]->sent_ns       = (int64_t *)calloc(samples_count, sizeof(int64_t));
-			if (!hosts[i]->samples_usec || !hosts[i]->probe_state || !hosts[i]->sent_ns) {
+			hosts[i]->nonce         = (uint32_t *)calloc(samples_count, sizeof(uint32_t));
+			if (!hosts[i]->samples_usec || !hosts[i]->probe_state || !hosts[i]->sent_ns || !hosts[i]->nonce) {
 				errprintf("calloc(%d samples) failed for host idx %d; aborting\n", samples_count, i);
 				exit(1);
 			}
@@ -312,6 +314,7 @@ typedef struct pingdata_t {
 	int id;				/* ID for the host this belongs to */
 	int probe_idx;			/* the try, or with --samples the sample: 0, 1, ... */
 	int icmpid;			/* our myicmpid, checked where the header id is the kernel's */
+	uint32_t nonce;			/* random per-probe token; a reply must echo it back */
 	struct timespec timesent;	/* time we sent this ping */
 } pingdata_t;
 
@@ -370,6 +373,28 @@ static void schedule(evheap_t *h, pingevent_t e)
 	}
 }
 
+/* A random per-probe token echoed in the payload. A reply must carry back the
+ * token stored for its slot, so another monitored host cannot forge a reply
+ * crediting a third host whose sequence it merely guessed. Seeded once from
+ * /dev/urandom so the stream is not predictable from the pid; not crypto, but
+ * it raises blind forgery from "know the pid" to "guess 31 random bits". */
+static uint32_t ping_nonce(void)
+{
+	static int seeded = 0;
+	if (!seeded) {
+		unsigned int seed = 0;
+		int fd = open("/dev/urandom", O_RDONLY);
+		if (fd >= 0) {
+			if (read(fd, &seed, sizeof(seed)) != (ssize_t)sizeof(seed)) seed = 0;
+			close(fd);
+		}
+		if (seed == 0) seed = (unsigned int)(getpid() ^ (mono_ns() & 0xFFFFFFFFLL));
+		srandom(seed);
+		seeded = 1;
+	}
+	return (uint32_t)random();
+}
+
 /* Sends a single probe identified by (host_idx, probe_idx). Returns
  *   0  on successful send,
  *  -1  on EWOULDBLOCK (caller should reschedule shortly),
@@ -383,6 +408,7 @@ static int send_probe(int host_idx, int probe_idx)
 	size_t pd_off;			/* where the payload goes: after the ICMP header */
 	int sentbytes, sock;
 	int family = hosts[host_idx]->family;
+	uint32_t nonce = ping_nonce();
 
 	sock = (family == AF_INET) ? pingsocket_v4 : pingsocket_v6;
 	if (sock < 0) return -2;	/* family not configured; treat as hard error */
@@ -406,6 +432,7 @@ static int send_probe(int host_idx, int probe_idx)
 		pingdata.probe_idx = probe_idx;
 		pingdata.icmpid    = myicmpid;
 		getntimer(&pingdata.timesent);
+		pingdata.nonce     = nonce;
 		memcpy(buffer + pd_off, &pingdata, sizeof(pingdata));
 		icmphdr->icmp_cksum = calc_icmp_checksum((unsigned short *)buffer, PING_PACKET_SIZE);
 	}
@@ -422,14 +449,17 @@ static int send_probe(int host_idx, int probe_idx)
 		pingdata.probe_idx = probe_idx;
 		pingdata.icmpid    = myicmpid;
 		getntimer(&pingdata.timesent);
+		pingdata.nonce     = nonce;
 		memcpy(buffer + pd_off, &pingdata, sizeof(pingdata));
 	}
 
 
 	/* Record the send time from the local monotonic clock; the RTT is measured
 	 * against this, not the timestamp the reply echoes back. */
-	if (hosts[host_idx]->sent_ns && probe_idx >= 0 && probe_idx < hosts[host_idx]->probe_slots)
+	if (hosts[host_idx]->sent_ns && probe_idx >= 0 && probe_idx < hosts[host_idx]->probe_slots) {
 		hosts[host_idx]->sent_ns[probe_idx] = mono_ns();
+		if (hosts[host_idx]->nonce) hosts[host_idx]->nonce[probe_idx] = nonce;
+	}
 
 	sentbytes = sendto(sock, buffer, PING_PACKET_SIZE, 0,
 	                   (struct sockaddr *)&hosts[host_idx]->addr,
@@ -567,6 +597,7 @@ int get_response(int sock, int family, int is_dgram)
 			int64_t to_ns;
 			if (pidx < 0 || pidx >= hosts[hostidx]->probe_slots) continue;
 			if (hosts[hostidx]->probe_state[pidx] != PS_SENT) continue;	/* dup / late / unsent */
+			if (hosts[hostidx]->nonce && pingdata.nonce != hosts[hostidx]->nonce[pidx]) continue;	/* forged: not our token */
 
 			rtt_ns = now_ns - hosts[hostidx]->sent_ns[pidx];
 			if (rtt_ns < 0) rtt_ns = 0;
@@ -807,7 +838,8 @@ static int retry_main_loop(int timeout_ms, int tries)
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(tries, sizeof(uint8_t));
 		hosts[i]->sent_ns     = (int64_t *)calloc(tries, sizeof(int64_t));
-		if (!hosts[i]->probe_state || !hosts[i]->sent_ns) {
+		hosts[i]->nonce       = (uint32_t *)calloc(tries, sizeof(uint32_t));
+		if (!hosts[i]->probe_state || !hosts[i]->sent_ns || !hosts[i]->nonce) {
 			errprintf("calloc(retry state, %d tries) failed for host idx %d; aborting\n", tries, i);
 			exit(1);
 		}
