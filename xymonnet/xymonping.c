@@ -416,7 +416,7 @@ static int send_probe(int host_idx, int probe_idx)
 	uint32_t nonce = ping_nonce();
 
 	sock = (family == AF_INET) ? pingsocket_v4 : pingsocket_v6;
-	if (sock < 0) return -2;	/* family not configured; treat as hard error */
+	if (sock < 0) return -3;	/* no socket for this family: permanent, not a transient send error */
 
 	memset(buffer, 0, PING_PACKET_SIZE);
 
@@ -790,7 +790,7 @@ static int smoke_main_loop(int timeout_ms)
 			/* Queue this host's next ping one --per-host-interval after
 			 * this one actually left, as fping does: a ping that went out
 			 * late does not shorten the gap to the next. */
-			if (ev.probe_idx + 1 < samples_count) {
+			if (r != -3 && ev.probe_idx + 1 < samples_count) {
 				ev.probe_idx++;
 				ev.retries = 0;
 				ev.when_ns = sent_ns + step_ns;
@@ -896,6 +896,11 @@ static int retry_main_loop(int timeout_ms, int tries)
 				ev.retries++;
 				ev.when_ns = mono_ns() + 1000000LL;
 				schedule(&sends, ev);
+			}
+			else if (r == -3) {
+				/* No socket for this host's family: it can never be pinged,
+				 * so leave it unreachable now instead of waiting out
+				 * timeout x retries on a result known at the first send. */
 			}
 			else {
 				/* Hard send error or EWOULDBLOCK exhausted: no
