@@ -70,6 +70,7 @@ void getntimer(struct timespec *tp)
 		if(-1 != res) return;
 		/* Fall through to use gettimeofday() */
 	}
+	else return;	/* CLOCK_MONOTONIC succeeded: use it, do not overwrite tp with the wall clock below */
 #endif
 
 	gettimeofday(&t, &tz);
