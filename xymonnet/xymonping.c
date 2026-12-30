@@ -794,18 +794,17 @@ static int retry_main_loop(int timeout_ms, int tries)
 	 * cannot revive the host during a later retry window. Each retry
 	 * fires with probe_idx = previous + 1; EV_EXPIRE marks the slot
 	 * PS_TIMEOUT, and get_response rejects replies whose slot is no
-	 * longer PS_SENT. Allocation failure falls back to the prior
-	 * behaviour (no rejection) for that host -- still better than
-	 * aborting the run. */
+	 * longer PS_SENT. The guard is not optional: received++ runs whether or
+	 * not a slot matched, so without probe_state a duplicate or late reply
+	 * would be counted. A failed allocation ends the run rather than
+	 * silently weakening reply acceptance. */
 	for (i = 0; i < hostcount; i++) {
 		hosts[i]->probe_state = (uint8_t *)calloc(tries, sizeof(uint8_t));
 		if (!hosts[i]->probe_state) {
-			errprintf("calloc(retry state, %d tries) failed for host idx %d; late-reply guard disabled for this host\n",
-			          tries, i);
+			errprintf("calloc(retry state, %d tries) failed for host idx %d; aborting\n", tries, i);
+			exit(1);
 		}
-		else {
-			hosts[i]->probe_slots = tries;
-		}
+		hosts[i]->probe_slots = tries;
 	}
 
 	for (i = 0; i < hostcount; i++) {
