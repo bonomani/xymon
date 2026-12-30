@@ -44,6 +44,7 @@ static char rcsid[] = "$Id$";
 #include "evheap.h"
 
 #define PING_PACKET_SIZE 64
+#define PING_DRAIN_MAX   1024	/* max packets read per get_response() call: a reply flood must not starve the scheduler */
 #define PING_MINIMUM_SIZE ICMP_MINLEN
 
 /* Safety caps. xymon is normally run with a few thousand hosts at
@@ -442,7 +443,7 @@ int get_response(int sock, int family, int is_dgram)
 {
 	static unsigned char buffer[4096];
 	struct sockaddr_storage addr;
-	int n, pktcount;
+	int n, pktcount, seen;
 	unsigned int addrlen;
 	struct ip *iphdr;
 	int iphdrlen;
@@ -458,6 +459,7 @@ int get_response(int sock, int family, int is_dgram)
 	 * to read. To avoid losing packets, read as much as we can.
 	 */
 	pktcount = 0;
+	seen = 0;
 	do {
 		addrlen = sizeof(addr);
 		n = recvfrom(sock, buffer, sizeof(buffer), 0, (struct sockaddr *)&addr, &addrlen);
@@ -468,6 +470,7 @@ int get_response(int sock, int family, int is_dgram)
 			continue;
 		}
 
+		seen++;
 		getntimer(&rtt);
 
 		/* An IPv4 raw socket always delivers the IP header; ICMPv6
@@ -583,7 +586,7 @@ int get_response(int sock, int family, int is_dgram)
 			hosts[hostidx]->rtt_total.tv_sec++;
 			hosts[hostidx]->rtt_total.tv_nsec -= 1000000000;
 		}
-	} while (n > 0);
+	} while (n > 0 && seen < PING_DRAIN_MAX);
 
 	return pktcount;
 }
