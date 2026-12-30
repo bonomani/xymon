@@ -1382,9 +1382,15 @@ int finish_ping_service(service_t *service)
 			/* The test did run, and we have a result-file. Look at it. */
 			while (fgets(l, sizeof(l), logfd)) {
 				p = strchr(l, '\n'); if (p) *p = '\0';
-				if (sscanf(l, "%d.%d.%d.%d ", &ip1, &ip2, &ip3, &ip4) == 4) {
-
-					snprintf(pingip, sizeof(pingip), "%d.%d.%d.%d", ip1, ip2, ip3, ip4);
+				/* xymonping prints "<address> is alive|is unreachable ...". Take the
+				 * address token exactly as printed, so IPv6 results match too -- an
+				 * sscanf of four dotted integers dropped every IPv6 line. */
+				p = strchr(l, ' ');
+				if (p && (p > l)) {
+					*p = '\0';
+					strncpy(pingip, l, sizeof(pingip)-1);
+					pingip[sizeof(pingip)-1] = '\0';
+					*p = ' ';
 
 					/*
 					 * Need to loop through all testitems - there may be multiple entries for
