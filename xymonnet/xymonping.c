@@ -312,6 +312,11 @@ typedef struct pingdata_t {
 	struct timespec timesent;	/* time we sent this ping */
 } pingdata_t;
 
+/* The payload must fit the fixed send buffer after the ICMP header, for both
+ * families; a new pingdata_t field or a larger struct icmp must not overrun it. */
+typedef char pingdata_fits_v4_[(sizeof(struct icmp)     + sizeof(pingdata_t) <= PING_PACKET_SIZE) ? 1 : -1];
+typedef char pingdata_fits_v6_[(sizeof(struct icmp6_hdr) + sizeof(pingdata_t) <= PING_PACKET_SIZE) ? 1 : -1];
+
 static int64_t mono_ns(void)
 {
 	struct timespec ts;
