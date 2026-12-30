@@ -287,6 +287,12 @@ void load_ips(int argc, char *argv[], FILE *fd)
 	 * them, so a failed allocation ends the run like the host table
 	 * above. */
 	if (samples_count > 0) {
+		/* Reject an oversized workload before allocating, not after. */
+		if ((int64_t)hostcount * (int64_t)samples_count > (int64_t)MAX_TOTAL_PROBES) {
+			errprintf("Refusing %d hosts x %d samples = %lld probes before allocating (cap %d)\n",
+			          hostcount, samples_count, (long long)hostcount * samples_count, MAX_TOTAL_PROBES);
+			exit(5);
+		}
 		for (i = 0; i < hostcount; i++) {
 			hosts[i]->samples_usec  = (unsigned long *)calloc(samples_count, sizeof(unsigned long));
 			hosts[i]->probe_state   = (uint8_t *)calloc(samples_count, sizeof(uint8_t));
