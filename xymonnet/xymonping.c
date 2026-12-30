@@ -51,11 +51,10 @@ static char rcsid[] = "$Id$";
  * most; these are several orders of magnitude above realistic and
  * exist only to fail cleanly on a corrupt or hostile hosts.cfg
  * instead of OOM-ing the box. */
-/* The 16-bit ICMP echo sequence carries (host_idx + 1), so two hosts
- * with indices that differ by a multiple of 65536 would receive each
- * other's replies. The reply-side cross-check on pingdata.id catches
- * the alias, but advertising a 1M cap when only the first ~65535 can
- * ever match is misleading. MAX_TOTAL_PROBES still bounds the total. */
+/* The ICMP echo sequence is 16 bits and carries (host_idx + 1), so the
+ * host index must stay below 65536 or two hosts would share a sequence;
+ * MAX_HOSTS caps it there. MAX_TOTAL_PROBES separately bounds hosts x
+ * samples so --samples cannot ask for an unbounded amount of memory. */
 #define MAX_HOSTS            65535
 #define MAX_SAMPLES_PER_HOST 1000
 #define MAX_TOTAL_PROBES     10000000
@@ -575,10 +574,10 @@ int get_response(int sock, int family, int is_dgram)
 		if (n < (int)(iphdrlen + hdr_size + sizeof(struct pingdata_t))) continue;
 		memcpy(&pingdata, buffer + iphdrlen + hdr_size, sizeof(pingdata));
 
-		/* icmp_seq carries only 16 bits of host index; the payload
-		 * carries the full 32-bit id. Cross-check so seq-aliased
-		 * hosts (when hostcount > 65535) and spoofed replies whose
-		 * seq happens to land on a live host can't cross-attribute. */
+		/* icmp_seq carries the host index; the payload repeats it as a
+		 * 32-bit id. MAX_HOSTS keeps the index below the 16-bit seq, so
+		 * this is not for aliasing (which cannot happen) but to drop a
+		 * spoofed reply whose seq lands on a live host. */
 		if (pingdata.id != hostidx) continue;
 
 		/* A SOCK_DGRAM socket sets icmp_id itself, so the header check
