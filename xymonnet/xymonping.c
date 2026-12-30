@@ -702,6 +702,13 @@ static int next_event(pingevent_t *ev)
 
 		wait_ns = due - mono_ns();
 		if (wait_ns <= 0) {
+			/* A due send returns here without entering the select() path below,
+			 * so a run of back-to-back due sends (many hosts, or --interval 0)
+			 * would never read the sockets and could overflow the receive buffer,
+			 * dropping replies. Drain any ready replies first -- non-blocking, and
+			 * bounded per call by the drain cap -- so reception keeps pace with the
+			 * send burst. Expiries already drain in their own handlers. */
+			if (!have_x) drain_now();
 			evheap_pop(have_x ? &expiries : &sends, ev);
 			return 1;
 		}
