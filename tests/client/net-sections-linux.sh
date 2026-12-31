@@ -9,8 +9,9 @@
 # Pinned on those blocks of the script, run with stubs for the tools:
 #   - [ifstat] is ifconfig's output and nothing else, so an older server reads
 #     what it always did;
-#   - [netdev] is /proc/net/dev, [ipaddr] "ip addr" and [iproute] "ip route",
-#     each as printed, with ifconfig on the host or not;
+#   - [netdev] is /proc/net/dev, [netsnmp] /proc/net/snmp, [ipaddr] "ip addr"
+#     and [iproute] "ip route", each as printed, with ifconfig on the host or
+#     not;
 #   - without ip, [hostname-I] is "hostname -I" in place of those two, and is
 #     empty where hostname is missing or refuses the option;
 #   - none of it writes to the client's log.
@@ -41,6 +42,8 @@ run() { PATH="$work/bin" "$sh" "$work/net.sh" 2>"$work/err"; }
 
 new="[netdev]
 cat /proc/net/dev
+[netsnmp]
+cat /proc/net/snmp
 [ipaddr]
 ip addr
 [iproute]
@@ -63,6 +66,8 @@ out=$(run) || fail "the block exits non-zero without ip: $(cat "$work/err")"
 assert_equal "[ifstat]
 [netdev]
 cat /proc/net/dev
+[netsnmp]
+cat /proc/net/snmp
 [hostname-I]
 hostname -I" "$out" "without ip, the addresses hostname knows are not sent"
 assert_equal "" "$(cat "$work/err")" "without ip, the block writes to the client's log"
@@ -77,8 +82,10 @@ for case in refuses missing; do
 	assert_equal "[ifstat]
 [netdev]
 cat /proc/net/dev
+[netsnmp]
+cat /proc/net/snmp
 [hostname-I]" "$out" "hostname $case: [hostname-I] should be empty"
 	assert_equal "" "$(cat "$work/err")" "hostname $case: the block writes to the client's log"
 done
 
-pass "a Linux client sends /proc/net/dev, ip addr and ip route beside ifconfig's output, or without it, and hostname -I where ip is missing"
+pass "a Linux client sends /proc/net/dev and snmp, ip addr and ip route beside ifconfig's output, or without it, and hostname -I where ip is missing"

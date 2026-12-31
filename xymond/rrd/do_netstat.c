@@ -297,6 +297,79 @@ static char *netstat_win32_markers[] = {
 	NULL
 };
 
+/*
+ * /proc/net/snmp, from the Linux client. Each protocol has a line of names and
+ * a line of values after it:
+ *	Udp: InDatagrams NoPorts InErrors OutDatagrams ...
+ *	Udp: 298982 173 0 299602 ...
+ * These are the counters "netstat -s" prints as the texts above.
+ */
+static char *netstat_linux_snmp_names[] = {
+	"Udp: InDatagrams",
+	"Udp: OutDatagrams",
+	"Udp: InErrors",
+	"Tcp: ActiveOpens",
+	"Tcp: PassiveOpens",
+	"Tcp: AttemptFails",
+	"Tcp: EstabResets",
+	"Tcp: CurrEstab",
+	"",
+	"",
+	"",
+	"",
+	"Tcp: OutSegs",
+	"Tcp: InSegs",
+	"",
+	"Tcp: RetransSegs",
+	NULL
+};
+
+/* The value of "Proto: Name" in /proc/net/snmp, found by the name: a kernel may add columns anywhere */
+static char *linux_snmp_value(char *msg, char *protoname, int *len)
+{
+	int protolen = strcspn(protoname, " ") + 1;	/* with the blank */
+	char *name = protoname + protolen;
+	char *names, *values;
+
+	for (names = msg; (names && (strncmp(names, protoname, protolen) != 0)); ) {
+		names = strchr(names, '\n'); if (names) names++;
+	}
+	values = (names ? strchr(names, '\n') : NULL);
+	if (!values || (strncmp(values+1, protoname, protolen) != 0)) return NULL;
+	names += protolen; values += 1 + protolen;
+
+	while (*names && (*names != '\n') && *values && (*values != '\n')) {
+		int nlen = strcspn(names, " \n"), vlen = strcspn(values, " \n");
+
+		if ((nlen == strlen(name)) && (strncmp(names, name, nlen) == 0)) {
+			/* A counter has at most 20 digits; one that is no number is unknown */
+			*len = strspn(values, "0123456789");
+			return (((*len == vlen) && (*len > 0) && (*len <= 20)) ? values : NULL);
+		}
+		names += nlen; names += strspn(names, " ");
+		values += vlen; values += strspn(values, " ");
+	}
+
+	return NULL;
+}
+
+static int do_linux_snmp(char *layout[], char *msg, char *outp)
+{
+	int i, len, gotany = 0;
+	char *val;
+
+	for (i = 0; (layout[i]); i++) {
+		val = (*layout[i] ? linux_snmp_value(msg, layout[i], &len) : NULL);
+		if (val) {
+			outp += sprintf(outp, ":%.*s", len, val);
+			gotany = 1;
+		}
+		else outp += sprintf(outp, ":U");
+	}
+
+	return gotany;
+}
+
 static int do_valaftermarkerequal(char *layout[], char *msg, char *outp)
 {
 	int i, gotany = 0;
@@ -436,6 +509,11 @@ int do_netstat_rrd(char *hostname, char *testname, char *classname, char *pagepa
 	  case OS_ZVM:
 	  case OS_ZVSE:
 	  case OS_ZOS:
+		if (strstr(datapart, "Tcp: RtoAlgorithm")) {
+			havedata = do_linux_snmp(netstat_linux_snmp_names, datapart, outp);
+			break;
+		}
+
 		/* These are of the form "<value> <marker" */
 		datapart = strstr(datapart, "\nTcp:");	/* Skip to the start of "Tcp" (udp comes after) */
 

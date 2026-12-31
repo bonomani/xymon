@@ -785,6 +785,8 @@ echo "[ifstat]"
 # nothing.
 echo "[netdev]"
 cat /proc/net/dev 2>/dev/null
+echo "[netsnmp]"
+cat /proc/net/snmp 2>/dev/null
 if command -v ip >/dev/null 2>&1; then
 	echo "[ipaddr]"
 	ip addr

@@ -591,6 +591,8 @@
 	GPRINT:tcpRetransPackets:MIN: \: %5.1lf%s (min)
 	GPRINT:tcpRetransPackets:AVERAGE: \: %5.1lf%s (avg)\n
 
+# TCP bytes. Stays empty for Linux, which counts TCP packets only: its bytes,
+# of all protocols, are in [ifstat].
 [netstat0]
 	TITLE TCP/IP statistics
 	YAXIS Bits/second

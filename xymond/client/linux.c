@@ -153,6 +153,7 @@ void handle_linux_client(char *hostname, char *clienttype, enum ostype_t os,
 	char *vmstatstr;
 	char *ifstatstr;
 	char *netdevstr;
+	char *netsnmpstr;
 	char *portsstr;
 	char *mdstatstr;
 
@@ -178,6 +179,7 @@ void handle_linux_client(char *hostname, char *clienttype, enum ostype_t os,
 	netstatstr = getdata("netstat");
 	ifstatstr = getdata("ifstat");
 	netdevstr = getdata("netdev");
+	netsnmpstr = getdata("netsnmp");
 	vmstatstr = getdata("vmstat");
 	portsstr = getdata("ports");
 	mdstatstr = getdata("mdstat");
@@ -232,6 +234,12 @@ void handle_linux_client(char *hostname, char *clienttype, enum ostype_t os,
 	linecount_report(hostname, clienttype, os, hinfo, fromline, timestr);
 	deltacount_report(hostname, clienttype, os, hinfo, fromline, timestr);
 
+	/*
+	 * [netsnmp] is /proc/net/snmp, where "netstat -s" takes its counters from.
+	 * It goes first, as [netdev] does below: it is there without netstat, or
+	 * with BusyBox's, which has no -s.
+	 */
+	if (netsnmpstr && strstr(netsnmpstr, "Tcp:")) netstatstr = netsnmpstr;
 	unix_netstat_report(hostname, clienttype, os, hinfo, fromline, timestr, netstatstr);
 	/*
 	 * [netdev] is /proc/net/dev, where ifconfig takes its counters from. It
