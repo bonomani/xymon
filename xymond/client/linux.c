@@ -133,6 +133,94 @@ static char *linux_df_unwrap(char *dfstr)
 	return result;
 }
 
+/*
+ * An address of /proc/net/tcp and its like as netstat prints it. Each 32 bits
+ * are printed as a number of the host, so their bytes are reversed on a
+ * little-endian one; the port is not affected.
+ */
+static void linux_proc_address(char *hex, unsigned int port, int littleendian, char *buf, size_t bufsz)
+{
+	unsigned char a[16];
+	char ip[INET6_ADDRSTRLEN] = "";
+	int i, len = strlen(hex) / 2;
+
+	for (i = 0; (i < len); i++) {
+		char byte[3];
+
+		byte[0] = hex[2*i]; byte[1] = hex[2*i+1]; byte[2] = '\0';
+		a[littleendian ? ((i & ~3) + 3 - (i & 3)) : i] = strtoul(byte, NULL, 16);
+	}
+
+	if (len == 4) inet_ntop(AF_INET, a, ip, sizeof(ip));
+	else if (IN6_IS_ADDR_V4MAPPED((struct in6_addr *)a)) inet_ntop(AF_INET, a+12, ip, sizeof(ip));
+	else inet_ntop(AF_INET6, a, ip, sizeof(ip));
+
+	if (port) snprintf(buf, bufsz, "%s:%u", ip, port); else snprintf(buf, bufsz, "%s:*", ip);
+}
+
+/*
+ * What "netstat -antu" prints, made from the files netstat takes it from:
+ *   sl  local_address rem_address   st tx_queue rx_queue ...
+ *    0: 0100007F:1F42 00000000:0000 0A 00000000:00000000 ...
+ * So the PORT rules, which are written for netstat's spelling, hold for a host
+ * that has none. Returns NULL when the client did not send them in a form that
+ * can be read.
+ */
+static char *linux_ports_from_proc(void)
+{
+	static char *protos[] = { "tcp", "tcp6", "udp", "udp6", NULL };
+	static char *states[] = { "UNKNOWN", "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2",
+				  "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING" };
+	static strbuffer_t *result = NULL;
+	char *orderstr = getdata("byteorder");
+	int i, order, gotany = 0;
+
+	order = (orderstr ? atoi(orderstr) : 0);
+	if ((order != 1) && (order != 256)) return NULL;
+
+	if (!result) result = newstrbuffer(0); else clearstrbuffer(result);
+	addtobuffer(result, "Active Internet connections (servers and established)\n");
+	addtobuffer(result, "Proto Recv-Q Send-Q Local Address           Foreign Address         State      \n");
+
+	for (i = 0; (protos[i]); i++) {
+		int hexlen = ((strchr(protos[i], '6') != NULL) ? 32 : 8);
+		char sectname[10], *bol;
+
+		snprintf(sectname, sizeof(sectname), "net%s", protos[i]);
+		bol = getdata(sectname);
+		if (bol) gotany = 1;
+
+		while (bol && *bol) {
+			char lhex[33], rhex[33], local[INET6_ADDRSTRLEN+12], remote[INET6_ADDRSTRLEN+12], line[256];
+			unsigned int lport, rport, st;
+			unsigned long txq, rxq;
+			char *nl = strchr(bol, '\n'), *state;
+
+			/* The heading, or a line cut off by the size limit, does not match. */
+			if (nl) *nl = '\0';
+			if ((sscanf(bol, " %*u: %32[0-9A-Fa-f]:%4x %32[0-9A-Fa-f]:%4x %2x %lx:%lx",
+				    lhex, &lport, rhex, &rport, &st, &txq, &rxq) == 7) &&
+			    (strlen(lhex) == hexlen) && (strlen(rhex) == hexlen)) {
+				linux_proc_address(lhex, lport, (order == 1), local, sizeof(local));
+				linux_proc_address(rhex, rport, (order == 1), remote, sizeof(remote));
+
+				/* UDP has a state only when it is connected */
+				if (*protos[i] == 'u') state = ((st == 1) ? states[1] : "");
+				else state = states[(st < (sizeof(states)/sizeof(states[0]))) ? st : 0];
+
+				/* The blanks where there is no state count: unix_ports_report() skips a line that ends before it */
+				snprintf(line, sizeof(line), "%-4s  %6lu %6lu %-23s %-23s %-11s\n",
+					 protos[i], rxq, txq, local, remote, state);
+				addtobuffer(result, line);
+			}
+			if (nl) { *nl = '\n'; bol = nl+1; } else bol = NULL;
+		}
+	}
+
+	strbufferchop(result, 1);	/* a section has no newline at its end */
+	return (gotany ? STRBUF(result) : NULL);
+}
+
 void handle_linux_client(char *hostname, char *clienttype, enum ostype_t os, 
 			 void *hinfo, char *sender, time_t timestamp,
 			 char *clientdata)
@@ -227,6 +315,11 @@ void handle_linux_client(char *hostname, char *clienttype, enum ostype_t os,
 	 */
 	unix_procs_report(hostname, clienttype, os, hinfo, fromline, timestr, "CMD",
 			  (linux_hdr_has(psstr, "CMD", 1) ? NULL : "COMMAND"), psstr);
+	/* A client without netstat sends an empty [ports], and the kernel's own lists */
+	if (!portsstr || (*(portsstr + strspn(portsstr, " \t\r\n")) == '\0')) {
+		char *procports = linux_ports_from_proc();
+		if (procports) portsstr = procports;
+	}
 	unix_ports_report(hostname, clienttype, os, hinfo, fromline, timestr, 3, 4, 5, portsstr);
 
 	msgs_report(hostname, clienttype, os, hinfo, fromline, timestr, msgsstr);

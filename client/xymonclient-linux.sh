@@ -838,4 +838,18 @@ nohup sh -c "vmstat 300 2 1>$XYMONTMP/xymon_vmstat.$MACHINEDOTS.$$ 2>&1; mv $XYM
 sleep 5
 if test -f $XYMONTMP/xymon_vmstat.$MACHINEDOTS; then echo "[vmstat]"; cat $XYMONTMP/xymon_vmstat.$MACHINEDOTS; rm -f $XYMONTMP/xymon_vmstat.$MACHINEDOTS; fi
 
+# netstat takes the list of [ports] from these files. Without it they are sent
+# as they are, and the server reads them. They come last: at some 150 bytes a
+# socket, a report too long for the server is cut in them and not in [ps].
+# The addresses are in the host's byte order, which [byteorder] tells: 1 for
+# little-endian, 256 for big-endian.
+if ! command -v netstat >/dev/null 2>&1; then
+	echo "[byteorder]"
+	printf '\001\000' | od -An -tu2
+	for f in tcp tcp6 udp udp6; do
+		echo "[net$f]"
+		cat /proc/net/$f 2>/dev/null
+	done
+fi
+
 exit

@@ -1,0 +1,8 @@
+One moment of a Linux host's sockets, for tests/server/ports-linux-proc-net.sh:
+"netstat -antuW" (net-tools 2.10), and the files it takes them from, /proc/net/
+tcp, tcp6, udp and udp6, recorded together in a network of its own with one
+socket of each kind made for it. Each line of "netstat" ends in a "|" that is not
+netstat's: the blanks before it are, and the server needs them.
+
+be-* are the same files with the bytes of each 32 bits of an address reversed,
+as a big-endian host prints them. They were made from the others, not recorded.
