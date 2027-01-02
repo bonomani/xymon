@@ -1,0 +1,20 @@
+svcstatus -- the info page shows a client's network addressing
+--------------------------------------------------------------
+
+For a host whose client sends a network section it can read, the info page now
+shows, above the configured "IP:" row: "Reported IPv4:" and "Reported IPv6:"
+rows listing the routable addresses the client reports (from "hostname -I" or
+"ip addr" when sent, otherwise parsed from "ifconfig"; loopback, link-local,
+unspecified and multicast left out, de-duplicated by value, a family with none
+omitted); "IP stack:" v4, v6 or both; "Connected from:" the address xymond
+observed the client data arriving from, with its family; and "Single-homed:"
+True, False or unknown -- whether the client reports exactly one address in the
+family it connected over. Where no address section parses (for example HP-UX,
+whose "ifconfig" section holds "netstat -in"), the address and IP-stack rows do
+not appear.
+
+The "Reported" rows, "IP stack" and "Single-homed" are the client's own word, a
+diagnostic and not an authoritative fact: a misconfigured or tampered host can
+report anything. "Connected from" is what xymond observed -- the proxy's
+address when a proxy relays the data, not necessarily the host's own. No action
+is needed on upgrade; the rows simply appear.
